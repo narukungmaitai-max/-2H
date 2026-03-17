@@ -499,6 +499,10 @@
                         class="text-xs font-bold text-slate-400 bg-white px-2 py-1 rounded border border-slate-200">ThingSpeak
                         Disconnected</span>
                 </div>
+                <div class="flex gap-2 mb-4">
+                    <button onclick="testBuzzer(100)" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded transition shadow-sm">🚨 บังคับส่งค่า 100% (ดัง)</button>
+                    <button onclick="testBuzzer(0)" class="flex-1 bg-slate-500 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded transition shadow-sm">🔇 บังคับส่งค่า 0% (ดับ)</button>
+                </div>
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div>
                         <label class="text-sm font-bold text-slate-600 flex justify-between">Temp: <span id="v-sim-t"
@@ -727,7 +731,7 @@
             // ============================================
             // LINE ALERT LOGIC
             // ============================================
-            const WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycybyhW2A7OhWWbwadnI2aQ5ljafq3MyP0mfJHklybLgnuGQaVRirk99UR8NHvFCfWeb10bA/exec';
+            const WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbw52Ku3XANSnMwhvvRiIpitVm3ISHaGOdWTejnN59wMJhrmCgKD8IBNBBjyQAAYMtXb5A/exec';
             let lineAlertState = 'IDLE'; // IDLE, WAITING, COOLDOWN
             let lastDailyReportDay = null;
             let currentDeviceData = null; // Store latest data for EXACT 3 min check
@@ -944,6 +948,23 @@
                 runDeviceLoop();
             }
 
+            let lastESP_SentRisk = null;
+            function sendRiskToESP(riskValue) {
+                if (riskValue === lastESP_SentRisk) return;
+                lastESP_SentRisk = riskValue;
+                const url = `https://api.thingspeak.com/update?api_key=QQCRTDDVV8P0SKQY&field6=${riskValue}`;
+                fetch(url, { mode: 'no-cors' })
+                    .then(() => console.log('Successfully sent risk to ESP:', riskValue))
+                    .catch(err => console.error('Error sending risk to ESP:', err));
+            }
+
+            function testBuzzer(value) {
+                const url = `https://api.thingspeak.com/update?api_key=QQCRTDDVV8P0SKQY&field6=${value}`;
+                fetch(url, { mode: 'no-cors' })
+                    .then(() => console.log('Forced buzzer test:', value))
+                    .catch(err => console.error('Error in buzzer test:', err));
+            }
+
             // DEV MODEตัวเครื่อง
             function runSimIoT() {
                 if (!isDevMode) return;
@@ -972,6 +993,8 @@
                 const inputs = { temp: t, humi: h, wind: w, rain1h: 0, rain24h: 0, press: p };
                 const risk = calcRisk(inputs, 'fire');
                 const riskPct = (risk * 100).toFixed(0);
+
+                sendRiskToESP(riskPct);
 
                 const heroVal = document.getElementById('val-risk-hero');
                 heroVal.innerHTML = riskPct + "%";
@@ -1080,6 +1103,8 @@
 
                         const risk = calcRisk(data, 'fire');
                         const riskPct = (risk * 100).toFixed(0);
+
+                        sendRiskToESP(riskPct);
 
                         heroVal.innerHTML = riskPct + "%";
                         heroVal.className = "text-8xl font-black transition-all duration-500 " + (risk > 0.55 ? "text-red-500" : (risk > 0.20 ? "text-orange-500" : "text-green-500"));
